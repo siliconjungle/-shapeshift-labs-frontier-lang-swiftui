@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { createDocument, viewNode } from '@shapeshift-labs/frontier-lang-kernel';
-import { SwiftUiLanguagePackage, emitSwiftUi, projectSwiftUi, swiftUiType, toSwiftUiAst } from '../dist/index.js';
+import { SwiftUiLanguagePackage, emitSwiftUi, projectSwiftUi, renderSwiftUiAstWithSourceMap, swiftUiType, toSwiftUiAst } from '../dist/index.js';
 
 const document = createDocument({
   id: 'mod_todo',
@@ -32,6 +32,8 @@ const document = createDocument({
 });
 
 assert.equal(SwiftUiLanguagePackage.packageName, '@shapeshift-labs/frontier-lang-swiftui');
+assert.equal(SwiftUiLanguagePackage.version, '0.1.1');
+assert.equal(SwiftUiLanguagePackage.kernelVersion, '0.3.13');
 assert.equal(swiftUiType('Boolean'), 'Bool');
 assert.equal(swiftUiType({ kind: 'list', item: 'Text' }), '[String]');
 const ast = toSwiftUiAst(document);
@@ -44,6 +46,21 @@ assert.match(output, /var disabled: Bool/);
 assert.match(output, /VStack \{ Button\("Save"\) \{ action_add\(\) \}\.disabled\(disabled\) \}/);
 assert.match(output, /Button\("Save"\) \{ action_add\(\) \}/);
 assert.match(output, /\.disabled\(disabled\)/);
+const rendered = renderSwiftUiAstWithSourceMap(ast, {
+  sourceMapId: 'map_todo_swiftui',
+  sourcePath: 'todo.frontier',
+  targetPath: 'TodoViews.swift',
+  semanticIndexId: 'semantic_todo'
+});
+assert.equal(rendered.code, output);
+assert.equal(rendered.sourceMap.kind, 'frontier.lang.sourceMap');
+assert.equal(rendered.sourceMap.id, 'map_todo_swiftui');
+assert.equal(rendered.sourceMap.target.framework, 'swiftui');
+assert.equal(rendered.sourceMap.targetPath, 'TodoViews.swift');
+assert.equal(rendered.sourceMap.semanticIndexId, 'semantic_todo');
+assert.equal(rendered.sourceMap.metadata.runtimeEquivalenceClaim, false);
+assert.equal(rendered.sourceMap.mappings[0].semanticNodeId, 'view_todo_list');
+assert.equal(rendered.sourceMap.mappings[0].generatedSpan.startLine, 3);
 const projection = projectSwiftUi(document, { sourcePath: 'todo.frontier', targetPath: 'TodoViews.swift' });
 assert.equal(projection.readiness, 'ready');
 assert.equal(projection.sourceMap.target.framework, 'swiftui');

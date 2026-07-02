@@ -10,11 +10,11 @@ export const SwiftUiCompileTarget = Object.freeze({
 });
 export const SwiftUiLanguagePackage = Object.freeze({
   packageName: '@shapeshift-labs/frontier-lang-swiftui',
-  version: '0.1.0',
+  version: '0.1.1',
   target: SwiftUiTarget,
   source: 'frontier-view-graph',
   kernelPackage: '@shapeshift-labs/frontier-lang-kernel',
-  kernelVersion: '0.3.12'
+  kernelVersion: '0.3.13'
 });
 
 export function emitSwiftUi(document, options = {}) {
@@ -84,10 +84,16 @@ export function toSwiftUiAst(document, options = {}) {
 }
 
 export function renderSwiftUiAst(ast) {
+  return renderSwiftUiAstWithSourceMap(ast).code;
+}
+
+export function renderSwiftUiAstWithSourceMap(ast, options = {}) {
   const lines = [];
   for (const imported of ast.imports ?? []) lines.push(`import ${imported}`);
   if (lines.length) lines.push('');
+  const viewStarts = new Map();
   for (const view of ast.views) {
+    viewStarts.set(view.semanticNodeId, { line: lines.length + 1, name: view.name });
     lines.push(`struct ${view.name}: View {`);
     for (const prop of view.props) lines.push(`  var ${prop.name}: ${prop.type}`);
     if (view.props.length) lines.push('');
@@ -97,7 +103,44 @@ export function renderSwiftUiAst(ast) {
     lines.push('}');
     lines.push('');
   }
-  return lines.join('\n').trimEnd() + '\n';
+  const code = lines.join('\n').trimEnd() + '\n';
+  const targetPath = options.targetPath ?? `${safeIdentifier(ast.metadata?.moduleName ?? 'FrontierViews')}.swift`;
+  const targetHash = options.targetHash ?? hashSemanticValue(code);
+  const evidence = options.evidence ?? [{
+    id: `evidence_${idFragment(ast.metadata?.documentId ?? ast.kind)}_swiftui_source_map`,
+    kind: 'projection',
+    status: 'unknown',
+    summary: 'SwiftUI generated source carries declaration-level Frontier view mappings.',
+    metadata: {
+      packageName: SwiftUiLanguagePackage.packageName,
+      runtimeEquivalenceClaim: false,
+      sourceMapPrecision: 'declaration'
+    }
+  }];
+  const sourceMap = createSourceMapRecord({
+    kind: 'frontier.lang.sourceMap',
+    version: 1,
+    id: options.sourceMapId ?? `sourcemap_${idFragment(ast.metadata?.documentId ?? ast.kind)}_swiftui`,
+    sourcePath: options.sourcePath,
+    sourceHash: options.sourceHash,
+    target: SwiftUiCompileTarget,
+    targetPath,
+    targetHash,
+    semanticIndexId: options.semanticIndexId,
+    universalAstId: options.universalAstId,
+    nativeAstId: options.nativeAstId,
+    nativeSourceId: options.nativeSourceId,
+    mappings: (ast.views ?? []).map((view, index) => swiftUiSourceMapMapping(view, index, viewStarts.get(view.semanticNodeId), targetPath, targetHash, options, evidence)),
+    evidence,
+    metadata: {
+      ...(options.metadata ?? {}),
+      generatedSpanStrategy: 'swiftui-renderer-declaration-block',
+      precision: 'declaration',
+      runtimeEquivalenceClaim: false,
+      sourceMapImplication: 'Generated spans cover SwiftUI view declarations and are not token-exact runtime proof.'
+    }
+  });
+  return { code, sourceMap };
 }
 
 export function swiftUiType(type, options = {}) {
@@ -202,6 +245,36 @@ function visitRenderNode(node, byId, out) {
 function viewStartLine(output, viewName) {
   const index = output.indexOf(`struct ${viewName}: View`);
   return index < 0 ? undefined : output.slice(0, index).split('\n').length;
+}
+
+function swiftUiSourceMapMapping(view, index, start, targetPath, targetHash, options, evidence) {
+  const semanticNodeId = view.semanticNodeId;
+  return {
+    id: `mapping_${idFragment(semanticNodeId ?? view.name ?? index)}_swiftui`,
+    semanticNodeId,
+    semanticSymbolId: options.semanticSymbolIdsBySemanticNodeId?.[semanticNodeId],
+    semanticOccurrenceId: options.semanticOccurrenceIdsBySemanticNodeId?.[semanticNodeId],
+    sourceSpan: options.sourceSpansBySemanticNodeId?.[semanticNodeId],
+    target: SwiftUiCompileTarget,
+    generatedName: view.name,
+    generatedSpan: {
+      target: SwiftUiCompileTarget,
+      targetPath,
+      targetHash,
+      startLine: start?.line,
+      generatedName: view.name
+    },
+    precision: 'declaration',
+    preservation: 'semantic',
+    evidenceIds: evidence.map((record) => record.id),
+    lossIds: options.lossIdsBySemanticNodeId?.[semanticNodeId] ?? [],
+    metadata: {
+      projection: 'swiftui-view',
+      generatedSpanStrategy: 'swiftui-renderer-declaration-block',
+      runtimeEquivalenceClaim: false,
+      ordinal: index
+    }
+  };
 }
 
 function safeIdentifier(value) {

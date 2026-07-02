@@ -19,3 +19,8 @@ console.log(emitSwiftUi(document));
 ```
 
 Supported first-slice render nodes include `Button`, `Text`, `Label`, `VStack`, and `HStack`. Unknown render nodes are emitted as fallback `Text` nodes and recorded as projection losses.
+
+Use `renderSwiftUiAstWithSourceMap(ast, options)` when the caller already has a
+SwiftUI AST and needs compiler-compatible generated-source evidence. The source
+map is declaration-level evidence for Frontier view nodes; it is not a claim of
+SwiftUI runtime, layout, focus, accessibility, or event equivalence.

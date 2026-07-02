@@ -1,4 +1,4 @@
-import { SwiftUiLanguagePackage, emitSwiftUi, projectSwiftUi, renderSwiftUiAst, swiftUiType, toSwiftUiAst } from '../src/index.js';
+import { SwiftUiLanguagePackage, emitSwiftUi, projectSwiftUi, renderSwiftUiAst, renderSwiftUiAstWithSourceMap, swiftUiType, toSwiftUiAst } from '../src/index.js';
 import type { SwiftUiAstModule, SwiftUiProjectionOptions, SwiftUiProjectionResult } from '../src/index.js';
 import type { FrontierLangDocument } from '@shapeshift-labs/frontier-lang-kernel';
 
@@ -13,4 +13,5 @@ void projection;
 void packageName;
 void swiftUiType('Text');
 void renderSwiftUiAst(toSwiftUiAst(document));
+void renderSwiftUiAstWithSourceMap(toSwiftUiAst(document), options);
 void emitSwiftUi(document, options);

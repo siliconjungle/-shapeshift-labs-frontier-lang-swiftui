@@ -1,6 +1,6 @@
 {
   "name": "@shapeshift-labs/frontier-lang-swiftui",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "description": "SwiftUI projection adapter for Frontier Lang view graphs.",
   "type": "module",
   "main": "./dist/index.js",
@@ -50,7 +50,7 @@
     "access": "public"
   },
   "dependencies": {
-    "@shapeshift-labs/frontier-lang-kernel": "0.3.12"
+    "@shapeshift-labs/frontier-lang-kernel": "0.3.13"
   },
   "devDependencies": {
     "typescript": "^5.9.3"
